@@ -1,0 +1,2984 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Interactive Bioluminescent Fog</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    html,
+    body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+
+        background: #171917;
+
+        font-family:
+            Inter,
+            system-ui,
+            -apple-system,
+            BlinkMacSystemFont,
+            "Segoe UI",
+            sans-serif;
+    }
+
+    body {
+        touch-action: none;
+    }
+
+    canvas {
+        position: fixed;
+        inset: 0;
+
+        width: 100%;
+        height: 100%;
+
+        display: block;
+
+        cursor: crosshair;
+    }
+
+
+    /* =====================================================
+       CONTROL PANEL
+    ===================================================== */
+
+    #controls {
+        position: fixed;
+
+        top: 18px;
+        right: 18px;
+
+        width: 245px;
+
+        padding: 16px;
+
+        color: rgba(235, 245, 240, 0.9);
+
+        background:
+            rgba(12, 16, 14, 0.72);
+
+        border:
+            1px solid
+            rgba(220, 255, 235, 0.1);
+
+        border-radius: 14px;
+
+        backdrop-filter:
+            blur(18px);
+
+        -webkit-backdrop-filter:
+            blur(18px);
+
+        box-shadow:
+            0 12px 40px
+            rgba(0, 0, 0, 0.3);
+
+        z-index: 10;
+
+        user-select: none;
+
+        transition:
+            opacity 0.25s ease,
+            transform 0.25s ease;
+    }
+
+
+    #controls.hidden {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-8px);
+    }
+
+
+    .panel-title {
+        font-size: 13px;
+
+        font-weight: 700;
+
+        letter-spacing:
+            0.12em;
+
+        text-transform:
+            uppercase;
+
+        margin-bottom: 13px;
+
+        color:
+            rgba(220, 255, 235, 0.95);
+    }
+
+
+    .toggle-all {
+        width: 100%;
+
+        margin-bottom: 12px;
+
+        padding: 9px 10px;
+
+        border: 0;
+
+        border-radius: 8px;
+
+        background:
+            rgba(180, 255, 220, 0.1);
+
+        color:
+            rgba(230, 255, 240, 0.9);
+
+        cursor: pointer;
+
+        font: inherit;
+
+        font-size: 12px;
+
+        transition:
+            background 0.2s ease;
+    }
+
+
+    .toggle-all:hover {
+        background:
+            rgba(180, 255, 220, 0.17);
+    }
+
+
+    .toggle {
+        display: flex;
+
+        align-items: center;
+
+        justify-content: space-between;
+
+        gap: 12px;
+
+        padding: 6px 0;
+
+        font-size: 12px;
+
+        color:
+            rgba(220, 235, 225, 0.76);
+    }
+
+
+    .switch {
+        position: relative;
+
+        width: 32px;
+        height: 18px;
+
+        flex-shrink: 0;
+    }
+
+
+    .switch input {
+        opacity: 0;
+
+        width: 0;
+        height: 0;
+    }
+
+
+    .slider {
+        position: absolute;
+
+        inset: 0;
+
+        cursor: pointer;
+
+        border-radius: 999px;
+
+        background:
+            rgba(255,255,255,0.13);
+
+        transition:
+            background 0.2s ease;
+    }
+
+
+    .slider::before {
+        content: "";
+
+        position: absolute;
+
+        width: 12px;
+        height: 12px;
+
+        left: 3px;
+        top: 3px;
+
+        border-radius: 50%;
+
+        background: #cfd8d2;
+
+        transition:
+            transform 0.2s ease;
+    }
+
+
+    input:checked + .slider {
+        background:
+            rgba(130, 255, 200, 0.38);
+    }
+
+
+    input:checked + .slider::before {
+        transform:
+            translateX(14px);
+
+        background:
+            #dffff0;
+    }
+
+
+    .hint {
+        margin-top: 12px;
+
+        padding-top: 10px;
+
+        border-top:
+            1px solid
+            rgba(255,255,255,0.07);
+
+        font-size: 10px;
+
+        line-height: 1.5;
+
+        color:
+            rgba(220,230,225,0.42);
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+
+<div id="controls">
+
+    <div class="panel-title">
+        Fog Controls
+    </div>
+
+    <button
+        class="toggle-all"
+        id="toggleAll"
+    >
+        Toggle All
+    </button>
+
+
+    <label class="toggle">
+        <span>Background gradient</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="backgroundGradient"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Background dust</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="backgroundDust"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Layered fog</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="layeredFog"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Core glow</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="coreGlow"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Shockwaves</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="shockwaves"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Wave turbulence</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="waveTurbulence"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Chromatic highlights</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="chromatic"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Organic silhouette</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="organicShape"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Elastic cursor</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="elasticCursor"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Edge wisps</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="wisps"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Camera drift</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="cameraDrift"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Particle turbulence</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="turbulence"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Additive lighting</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="additive"
+                checked
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <label class="toggle">
+        <span>Performance mode</span>
+
+        <span class="switch">
+            <input
+                type="checkbox"
+                data-feature="performance"
+            >
+            <span class="slider"></span>
+        </span>
+    </label>
+
+
+    <div class="hint">
+        Press H to hide/show controls.<br>
+        Move to deform the cloud.<br>
+        Click or tap to create a wave.
+    </div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   CANVAS
+========================================================= */
+
+const canvas =
+    document.getElementById("canvas");
+
+const ctx =
+    canvas.getContext("2d");
+
+
+let width = 0;
+let height = 0;
+let dpr = 1;
+
+
+/* =========================================================
+   FEATURES
+========================================================= */
+
+const features = {
+
+    backgroundGradient: true,
+    backgroundDust: true,
+
+    layeredFog: true,
+    coreGlow: true,
+
+    shockwaves: true,
+    waveTurbulence: true,
+    chromatic: true,
+
+    organicShape: true,
+    elasticCursor: true,
+
+    wisps: true,
+    cameraDrift: true,
+
+    turbulence: true,
+    additive: true,
+
+    performance: false
+
+};
+
+
+/* =========================================================
+   SETTINGS
+========================================================= */
+
+const SETTINGS = {
+
+    minParticles: 4600,
+
+    maxParticles: 4600,
+
+    density:
+        20 / 340,
+
+    blobScale:
+        0.27,
+
+    maxStretch:
+        1.75,
+
+    mouseSpeed:
+        7.5,
+
+    damping:
+        0.965,
+
+    maxWaves:
+        8,
+
+    waveLife:
+        1.45,
+
+    dustCount:
+        220,
+
+    wispsCount:
+        120
+
+};
+
+
+/* =========================================================
+   POINTER
+========================================================= */
+
+const mouse = {
+
+    x: 0.72,
+    y: 0.5,
+
+    targetX: 0.72,
+    targetY: 0.5,
+
+    down: false,
+
+    active: false
+
+};
+
+
+/* =========================================================
+   PARTICLES
+========================================================= */
+
+const particles = [];
+
+
+/* =========================================================
+   BACKGROUND DUST
+========================================================= */
+
+const dust = [];
+
+
+/* =========================================================
+   WISPS
+========================================================= */
+
+const wisps = [];
+
+
+/* =========================================================
+   WAVES
+========================================================= */
+
+const waves = [];
+
+
+/* =========================================================
+   PARTICLE COUNT
+========================================================= */
+
+function getParticleCount() {
+
+    if (features.performance) {
+
+        return Math.floor(
+            SETTINGS.minParticles *
+            0.65
+        );
+
+    }
+
+    return Math.min(
+        SETTINGS.maxParticles,
+
+        Math.max(
+            SETTINGS.minParticles,
+
+            Math.floor(
+                width *
+                height *
+                SETTINGS.density
+            )
+        )
+    );
+}
+
+
+/* =========================================================
+   RESIZE
+========================================================= */
+
+function resize() {
+
+    width =
+        window.innerWidth;
+
+    height =
+        window.innerHeight;
+
+    dpr =
+        Math.min(
+            window.devicePixelRatio || 1,
+            2
+        );
+
+    canvas.width =
+        Math.floor(
+            width * dpr
+        );
+
+    canvas.height =
+        Math.floor(
+            height * dpr
+        );
+
+    canvas.style.width =
+        `${width}px`;
+
+    canvas.style.height =
+        `${height}px`;
+
+    ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+    );
+
+    createParticles();
+    createDust();
+}
+
+
+/* =========================================================
+   PARTICLES
+========================================================= */
+
+function createParticles() {
+
+    particles.length = 0;
+
+    const count =
+        getParticleCount();
+
+
+    for (
+        let i = 0;
+        i < count;
+        i++
+    ) {
+
+        particles.push({
+
+            angle:
+                Math.random() *
+                Math.PI *
+                2,
+
+            radius:
+                Math.sqrt(
+                    Math.random()
+                ),
+
+            depth:
+                Math.random(),
+
+            size:
+                0.5 +
+                Math.random() *
+                2.25,
+
+            opacity:
+                0.35 +
+                Math.random() *
+                0.65,
+
+            phase:
+                Math.random() *
+                Math.PI *
+                2,
+
+            drift:
+                (
+                    Math.random() -
+                    0.5
+                ) *
+                0.16,
+
+            turbulence:
+                0.3 +
+                Math.random() *
+                1.2,
+
+            vx: 0,
+            vy: 0,
+
+            glow: 0,
+
+            renderX: 0,
+            renderY: 0
+
+        });
+
+    }
+}
+
+
+/* =========================================================
+   DUST
+========================================================= */
+
+function createDust() {
+
+    dust.length = 0;
+
+    const count =
+        features.performance
+            ? 90
+            : SETTINGS.dustCount;
+
+
+    for (
+        let i = 0;
+        i < count;
+        i++
+    ) {
+
+        dust.push({
+
+            x:
+                Math.random() *
+                width,
+
+            y:
+                Math.random() *
+                height,
+
+            size:
+                0.3 +
+                Math.random() *
+                1.1,
+
+            opacity:
+                0.05 +
+                Math.random() *
+                0.25,
+
+            phase:
+                Math.random() *
+                Math.PI *
+                2,
+
+            speed:
+                0.1 +
+                Math.random() *
+                0.35
+
+        });
+
+    }
+}
+
+
+/* =========================================================
+   WISPS
+========================================================= */
+
+function createWisp() {
+
+    if (
+        !features.wisps
+    ) {
+        return;
+    }
+
+    if (
+        wisps.length >=
+        SETTINGS.wispsCount
+    ) {
+        return;
+    }
+
+    const blob =
+        getBlob();
+
+
+    const angle =
+        Math.random() *
+        Math.PI *
+        2;
+
+
+    const radius =
+        blob.radius *
+        (
+            0.9 +
+            Math.random() *
+            0.3
+        );
+
+
+    wisps.push({
+
+        angle,
+
+        radius,
+
+        x:
+            blob.centerX +
+            Math.cos(angle) *
+            radius,
+
+        y:
+            blob.centerY +
+            Math.sin(angle) *
+            radius *
+            0.9,
+
+        vx:
+            (
+                Math.random() -
+                0.5
+            ) *
+            0.25,
+
+        vy:
+            (
+                Math.random() -
+                0.5
+            ) *
+            0.25,
+
+        life: 0,
+
+        maxLife:
+            1.2 +
+            Math.random() *
+            2.2,
+
+        size:
+            0.5 +
+            Math.random() *
+            1.4,
+
+        phase:
+            Math.random() *
+            Math.PI *
+            2
+
+    });
+
+}
+
+
+/* =========================================================
+   BLOB
+========================================================= */
+
+function getBlob() {
+
+    const centerX =
+        width * 0.48;
+
+    const centerY =
+        height * 0.5;
+
+
+    const radius =
+        Math.min(
+            width,
+            height
+        ) *
+        SETTINGS.blobScale;
+
+
+    const cursorX =
+        mouse.x *
+        width;
+
+    const cursorY =
+        mouse.y *
+        height;
+
+
+    let dx =
+        cursorX -
+        centerX;
+
+    let dy =
+        cursorY -
+        centerY;
+
+
+    const distance =
+        Math.hypot(
+            dx,
+            dy
+        );
+
+
+    if (
+        distance > 0.0001
+    ) {
+
+        dx /=
+            distance;
+
+        dy /=
+            distance;
+
+    } else {
+
+        dx = 1;
+        dy = 0;
+
+    }
+
+
+    const reach =
+        features.elasticCursor
+            ? Math.min(
+                distance,
+                radius *
+                SETTINGS.maxStretch
+            )
+            : 0;
+
+
+    return {
+
+        centerX,
+        centerY,
+
+        radius,
+
+        directionX: dx,
+        directionY: dy,
+
+        distance,
+
+        reach,
+
+        angle:
+            Math.atan2(
+                dy,
+                dx
+            )
+
+    };
+
+}
+
+
+/* =========================================================
+   CREATE WAVE
+========================================================= */
+
+function createWave() {
+
+    if (
+        !features.shockwaves
+    ) {
+        return;
+    }
+
+
+    const blob =
+        getBlob();
+
+
+    const tipDistance =
+        blob.radius +
+        blob.reach *
+        0.78;
+
+
+    waves.push({
+
+        x:
+            blob.centerX +
+            blob.directionX *
+            tipDistance,
+
+        y:
+            blob.centerY +
+            blob.directionY *
+            tipDistance,
+
+        directionX:
+            -blob.directionX,
+
+        directionY:
+            -blob.directionY,
+
+        age: 0,
+
+        strength:
+            0.85 +
+            Math.random() *
+            0.25,
+
+        speed:
+            2.8 +
+            Math.random() *
+            0.6
+
+    });
+
+
+    if (
+        waves.length >
+        SETTINGS.maxWaves
+    ) {
+
+        waves.shift();
+
+    }
+
+}
+
+
+/* =========================================================
+   WAVE FORCE
+========================================================= */
+
+function applyWaveForce(
+    particle,
+    px,
+    py,
+    wave,
+    blob,
+    delta
+) {
+
+    const dx =
+        px -
+        wave.x;
+
+    const dy =
+        py -
+        wave.y;
+
+
+    const projected =
+        dx *
+        wave.directionX +
+        dy *
+        wave.directionY;
+
+
+    const perpendicular =
+        Math.abs(
+            dx *
+                wave.directionY -
+            dy *
+                wave.directionX
+        );
+
+
+    const wavePosition =
+        wave.age *
+        blob.radius *
+        wave.speed;
+
+
+    const distance =
+        projected -
+        wavePosition;
+
+
+    const halo =
+        Math.exp(
+            -(
+                distance *
+                distance
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                0.12
+            )
+        );
+
+
+    const core =
+        Math.exp(
+            -(
+                distance *
+                distance
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                0.018
+            )
+        );
+
+
+    const spread =
+        Math.exp(
+            -(
+                perpendicular *
+                perpendicular
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                1.7
+            )
+        );
+
+
+    const influence =
+        (
+            core * 1.1 +
+            halo * 0.3
+        ) *
+        spread *
+        wave.strength;
+
+
+    if (
+        influence <
+        0.001
+    ) {
+
+        return 0;
+
+    }
+
+
+    /*
+        Push particles toward
+        the wave ridge.
+    */
+
+    const compression =
+        distance *
+        0.018 *
+        influence;
+
+
+    particle.vx -=
+        wave.directionX *
+        compression *
+        delta *
+        60;
+
+
+    particle.vy -=
+        wave.directionY *
+        compression *
+        delta *
+        60;
+
+
+    /*
+        Turbulent sideways movement.
+    */
+
+    if (
+        features.waveTurbulence
+    ) {
+
+        const side =
+            Math.sin(
+                perpendicular *
+                0.025 +
+                particle.phase
+            );
+
+
+        particle.vx +=
+            wave.directionY *
+            side *
+            influence *
+            0.018;
+
+
+        particle.vy -=
+            wave.directionX *
+            side *
+            influence *
+            0.018;
+
+    }
+
+
+    return influence;
+
+}
+
+
+/* =========================================================
+   UPDATE PARTICLES
+========================================================= */
+
+function updateParticles(
+    time,
+    delta,
+    blob
+) {
+
+    for (
+        const particle of particles
+    ) {
+
+        particle.angle +=
+            particle.drift *
+            delta;
+
+
+        /*
+            Organic silhouette.
+        */
+
+        let shape = 1;
+
+
+        if (
+            features.organicShape
+        ) {
+
+            shape =
+                1 +
+
+                Math.sin(
+                    particle.angle *
+                    3 +
+                    particle.phase
+                ) *
+                0.055 +
+
+                Math.sin(
+                    particle.angle *
+                    7 -
+                    particle.phase
+                ) *
+                0.025 +
+
+                Math.sin(
+                    particle.angle *
+                    11 +
+                    particle.phase *
+                    0.5
+                ) *
+                0.012;
+
+        }
+
+
+        const particleRadius =
+            blob.radius *
+            particle.radius *
+            shape;
+
+
+        let x =
+            blob.centerX +
+            Math.cos(
+                particle.angle
+            ) *
+            particleRadius;
+
+
+        let y =
+            blob.centerY +
+            Math.sin(
+                particle.angle
+            ) *
+            particleRadius *
+            0.92;
+
+
+        /*
+            Cursor stretch.
+        */
+
+        if (
+            features.elasticCursor
+        ) {
+
+            const towardCursor =
+                Math.max(
+                    0,
+                    Math.cos(
+                        particle.angle -
+                        blob.angle
+                    )
+                );
+
+
+            const stretch =
+                Math.pow(
+                    towardCursor,
+                    4.5
+                ) *
+
+                (
+                    blob.reach /
+                    blob.radius
+                ) *
+
+                Math.min(
+                    1,
+                    blob.distance /
+                    (
+                        blob.radius *
+                        0.5
+                    )
+                );
+
+
+            x +=
+                blob.directionX *
+                blob.radius *
+                0.78 *
+                stretch *
+                particle.radius;
+
+
+            y +=
+                blob.directionY *
+                blob.radius *
+                0.78 *
+                stretch *
+                particle.radius;
+
+        }
+
+
+        /*
+            Internal turbulence.
+        */
+
+        if (
+            features.turbulence
+        ) {
+
+            const noiseX =
+                Math.sin(
+                    time *
+                    0.00045 +
+                    particle.phase
+                ) *
+                particle.turbulence;
+
+
+            const noiseY =
+                Math.cos(
+                    time *
+                    0.00037 +
+                    particle.phase *
+                    1.7
+                ) *
+                particle.turbulence;
+
+
+            x +=
+                noiseX *
+                0.55 *
+                particle.depth;
+
+
+            y +=
+                noiseY *
+                0.55 *
+                particle.depth;
+
+        }
+
+
+        /*
+            Wave effects.
+        */
+
+        particle.glow *=
+            Math.pow(
+                0.015,
+                delta
+            );
+
+
+        if (
+            features.shockwaves
+        ) {
+
+            for (
+                const wave of waves
+            ) {
+
+                particle.glow =
+                    Math.max(
+                        particle.glow,
+
+                        applyWaveForce(
+                            particle,
+                            x,
+                            y,
+                            wave,
+                            blob,
+                            delta
+                        )
+                    );
+
+            }
+
+        }
+
+
+        /*
+            Subtle cursor attraction.
+        */
+
+        if (
+            features.elasticCursor
+        ) {
+
+            const cursorPull =
+                Math.min(
+                    blob.distance /
+                    blob.radius,
+                    1
+                );
+
+
+            const attraction =
+                Math.pow(
+                    cursorPull,
+                    1.4
+                ) *
+                0.004;
+
+
+            particle.vx +=
+                blob.directionX *
+                attraction;
+
+
+            particle.vy +=
+                blob.directionY *
+                attraction;
+
+        }
+
+
+        /*
+            Gentle swirl.
+        */
+
+        const swirl =
+            0.0009 *
+            (
+                1 -
+                particle.radius
+            );
+
+
+        particle.vx +=
+            -Math.sin(
+                particle.angle
+            ) *
+            swirl;
+
+
+        particle.vy +=
+            Math.cos(
+                particle.angle
+            ) *
+            swirl;
+
+
+        /*
+            Damping.
+        */
+
+        const damping =
+            Math.pow(
+                SETTINGS.damping,
+                delta * 60
+            );
+
+
+        particle.vx *=
+            damping;
+
+        particle.vy *=
+            damping;
+
+
+        /*
+            Velocity limit.
+        */
+
+        const velocity =
+            Math.hypot(
+                particle.vx,
+                particle.vy
+            );
+
+
+        const maxVelocity =
+            blob.radius *
+            0.015;
+
+
+        if (
+            velocity >
+            maxVelocity
+        ) {
+
+            const scale =
+                maxVelocity /
+                velocity;
+
+
+            particle.vx *=
+                scale;
+
+            particle.vy *=
+                scale;
+
+        }
+
+
+        x +=
+            particle.vx *
+            delta *
+            60;
+
+        y +=
+            particle.vy *
+            delta *
+            60;
+
+
+        particle.renderX =
+            x;
+
+        particle.renderY =
+            y;
+
+    }
+
+}
+
+
+/* =========================================================
+   UPDATE WISPS
+========================================================= */
+
+function updateWisps(
+    delta,
+    blob
+) {
+
+    if (
+        !features.wisps
+    ) {
+
+        wisps.length = 0;
+
+        return;
+
+    }
+
+
+    /*
+        Occasionally release
+        a new wisp.
+    */
+
+    if (
+        Math.random() <
+        delta * 7
+    ) {
+
+        createWisp();
+
+    }
+
+
+    for (
+        let i = wisps.length - 1;
+        i >= 0;
+        i--
+    ) {
+
+        const wisp =
+            wisps[i];
+
+
+        wisp.life +=
+            delta;
+
+
+        const outward =
+            0.02 +
+            wisp.life *
+            0.025;
+
+
+        wisp.x +=
+            Math.cos(
+                wisp.angle
+            ) *
+            outward;
+
+
+        wisp.y +=
+            Math.sin(
+                wisp.angle
+            ) *
+            outward *
+            0.9;
+
+
+        wisp.x +=
+            wisp.vx *
+            delta *
+            60;
+
+
+        wisp.y +=
+            wisp.vy *
+            delta *
+            60;
+
+
+        wisp.angle +=
+            Math.sin(
+                wisp.phase +
+                wisp.life * 2
+            ) *
+            0.001;
+
+
+        if (
+            wisp.life >
+            wisp.maxLife
+        ) {
+
+            wisps.splice(
+                i,
+                1
+            );
+
+        }
+
+    }
+
+}
+
+
+/* =========================================================
+   DRAW BACKGROUND
+========================================================= */
+
+function drawBackground(
+    blob,
+    time
+) {
+
+    if (
+        features.backgroundGradient
+    ) {
+
+        const gradient =
+            ctx.createRadialGradient(
+
+                width * 0.5,
+                height * 0.5,
+                0,
+
+                width * 0.5,
+                height * 0.5,
+
+                Math.max(
+                    width,
+                    height
+                ) * 0.75
+
+            );
+
+
+        gradient.addColorStop(
+            0,
+            "#303630"
+        );
+
+
+        gradient.addColorStop(
+            0.48,
+            "#242924"
+        );
+
+
+        gradient.addColorStop(
+            1,
+            "#151715"
+        );
+
+
+        ctx.fillStyle =
+            gradient;
+
+
+        ctx.fillRect(
+            0,
+            0,
+            width,
+            height
+        );
+
+    } else {
+
+        ctx.fillStyle =
+            "#202320";
+
+
+        ctx.fillRect(
+            0,
+            0,
+            width,
+            height
+        );
+
+    }
+
+
+    /*
+        Background dust.
+    */
+
+    if (
+        !features.backgroundDust
+    ) {
+
+        return;
+
+    }
+
+
+    for (
+        const particle of dust
+    ) {
+
+        const pulse =
+            0.7 +
+            Math.sin(
+                time *
+                particle.speed *
+                0.001 +
+                particle.phase
+            ) *
+            0.3;
+
+
+        ctx.fillStyle =
+            `rgba(
+                210,
+                235,
+                220,
+                ${particle.opacity * pulse}
+            )`;
+
+
+        ctx.beginPath();
+
+
+        ctx.arc(
+            particle.x,
+            particle.y,
+            particle.size,
+            0,
+            Math.PI * 2
+        );
+
+
+        ctx.fill();
+
+    }
+
+}
+
+
+/* =========================================================
+   DRAW CORE GLOW
+========================================================= */
+
+function drawCoreGlow(
+    blob
+) {
+
+    if (
+        !features.coreGlow
+    ) {
+
+        return;
+
+    }
+
+
+    const gradient =
+        ctx.createRadialGradient(
+
+            blob.centerX -
+                blob.radius * 0.18,
+
+            blob.centerY -
+                blob.radius * 0.2,
+
+            blob.radius * 0.01,
+
+            blob.centerX,
+            blob.centerY,
+
+            blob.radius * 1.25
+
+        );
+
+
+    gradient.addColorStop(
+        0,
+        "rgba(230,255,242,0.16)"
+    );
+
+
+    gradient.addColorStop(
+        0.25,
+        "rgba(210,245,225,0.09)"
+    );
+
+
+    gradient.addColorStop(
+        0.55,
+        "rgba(165,210,190,0.035)"
+    );
+
+
+    gradient.addColorStop(
+        1,
+        "rgba(130,160,145,0)"
+    );
+
+
+    ctx.fillStyle =
+        gradient;
+
+
+    ctx.beginPath();
+
+
+    ctx.arc(
+        blob.centerX,
+        blob.centerY,
+        blob.radius * 1.25,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.fill();
+
+}
+
+
+/* =========================================================
+   DRAW LAYERED FOG
+========================================================= */
+
+function drawFogLayers(
+    blob
+) {
+
+    if (
+        !features.layeredFog
+    ) {
+
+        return;
+
+    }
+
+
+    /*
+        Outer mist.
+    */
+
+    const outer =
+        ctx.createRadialGradient(
+
+            blob.centerX,
+            blob.centerY,
+            blob.radius * 0.15,
+
+            blob.centerX,
+            blob.centerY,
+
+            blob.radius * 1.65
+
+        );
+
+
+    outer.addColorStop(
+        0,
+        "rgba(170,195,190,0.035)"
+    );
+
+
+    outer.addColorStop(
+        0.55,
+        "rgba(120,155,165,0.018)"
+    );
+
+
+    outer.addColorStop(
+        1,
+        "rgba(100,120,140,0)"
+    );
+
+
+    ctx.fillStyle =
+        outer;
+
+
+    ctx.beginPath();
+
+
+    ctx.arc(
+        blob.centerX,
+        blob.centerY,
+        blob.radius * 1.65,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.fill();
+
+
+    /*
+        Inner mist.
+    */
+
+    const inner =
+        ctx.createRadialGradient(
+
+            blob.centerX,
+            blob.centerY,
+            0,
+
+            blob.centerX,
+            blob.centerY,
+            blob.radius * 1.05
+
+        );
+
+
+    inner.addColorStop(
+        0,
+        "rgba(220,235,225,0.09)"
+    );
+
+
+    inner.addColorStop(
+        0.45,
+        "rgba(190,215,205,0.04)"
+    );
+
+
+    inner.addColorStop(
+        1,
+        "rgba(160,190,175,0)"
+    );
+
+
+    ctx.fillStyle =
+        inner;
+
+
+    ctx.beginPath();
+
+
+    ctx.arc(
+        blob.centerX,
+        blob.centerY,
+        blob.radius * 1.05,
+        0,
+        Math.PI * 2
+    );
+
+
+    ctx.fill();
+
+}
+
+
+/* =========================================================
+   DRAW WAVES
+========================================================= */
+
+function drawWaves(
+    blob
+) {
+
+    if (
+        !features.shockwaves
+    ) {
+
+        return;
+
+    }
+
+
+    for (
+        const wave of waves
+    ) {
+
+        const progress =
+            wave.age *
+            wave.speed;
+
+
+        const distance =
+            progress *
+            blob.radius;
+
+
+        const x =
+            wave.x +
+            wave.directionX *
+            distance;
+
+
+        const y =
+            wave.y +
+            wave.directionY *
+            distance;
+
+
+        const fade =
+            Math.max(
+                0,
+                1 -
+                wave.age /
+                SETTINGS.waveLife
+            );
+
+
+        if (
+            fade <= 0
+        ) {
+
+            continue;
+
+        }
+
+
+        /*
+            Soft halo.
+        */
+
+        const halo =
+            ctx.createRadialGradient(
+
+                x,
+                y,
+                0,
+
+                x,
+                y,
+                blob.radius * 0.62
+
+            );
+
+
+        halo.addColorStop(
+            0,
+            `rgba(
+                210,
+                255,
+                235,
+                ${0.05 * fade}
+            )`
+        );
+
+
+        halo.addColorStop(
+            0.35,
+            `rgba(
+                145,
+                240,
+                210,
+                ${0.025 * fade}
+            )`
+        );
+
+
+        halo.addColorStop(
+            1,
+            "rgba(100,150,130,0)"
+        );
+
+
+        ctx.fillStyle =
+            halo;
+
+
+        ctx.beginPath();
+
+
+        ctx.arc(
+            x,
+            y,
+            blob.radius * 0.62,
+            0,
+            Math.PI * 2
+        );
+
+
+        ctx.fill();
+
+
+        /*
+            Bright thin wave ridge.
+        */
+
+        const ringRadius =
+            blob.radius *
+            (
+                0.08 +
+                fade * 0.04
+            );
+
+
+        const ring =
+            ctx.createRadialGradient(
+
+                x,
+                y,
+                ringRadius * 0.35,
+
+                x,
+                y,
+                ringRadius
+
+            );
+
+
+        if (
+            features.chromatic
+        ) {
+
+            ring.addColorStop(
+                0,
+                `rgba(
+                    225,
+                    255,
+                    240,
+                    ${0.11 * fade}
+                )`
+            );
+
+
+            ring.addColorStop(
+                0.45,
+                `rgba(
+                    100,
+                    255,
+                    205,
+                    ${0.075 * fade}
+                )`
+            );
+
+
+            ring.addColorStop(
+                1,
+                "rgba(120,180,160,0)"
+            );
+
+        } else {
+
+            ring.addColorStop(
+                0,
+                `rgba(
+                    235,
+                    245,
+                    238,
+                    ${0.09 * fade}
+                )`
+            );
+
+
+            ring.addColorStop(
+                1,
+                "rgba(180,200,190,0)"
+            );
+
+        }
+
+
+        ctx.fillStyle =
+            ring;
+
+
+        ctx.beginPath();
+
+
+        ctx.arc(
+            x,
+            y,
+            ringRadius,
+            0,
+            Math.PI * 2
+        );
+
+
+        ctx.fill();
+
+    }
+
+}
+
+
+/* =========================================================
+   DRAW PARTICLES
+========================================================= */
+
+function drawParticles(
+    time
+) {
+
+    for (
+        const particle of particles
+    ) {
+
+        let alpha =
+            0.065 +
+            0.24 *
+            (
+                1 -
+                particle.radius
+            );
+
+
+        alpha *=
+            particle.opacity;
+
+
+        let size =
+            particle.size *
+            (
+                0.7 +
+                (
+                    1 -
+                    particle.radius
+                ) *
+                1.35
+            );
+
+
+        size *=
+            0.8 +
+            particle.depth *
+            0.25;
+
+
+        /*
+            Gentle breathing.
+        */
+
+        size *=
+            1 +
+            Math.sin(
+                time * 0.001 +
+                particle.phase
+            ) *
+            0.025;
+
+
+        const glow =
+            Math.min(
+                1,
+                particle.glow
+            );
+
+
+        if (
+            glow > 0.008
+        ) {
+
+            let red = 225;
+            let green = 232;
+            let blue = 225;
+
+
+            if (
+                features.chromatic
+            ) {
+
+                red =
+                    Math.round(
+                        225 -
+                        glow * 95
+                    );
+
+
+                green =
+                    Math.round(
+                        235 +
+                        glow * 20
+                    );
+
+
+                blue =
+                    Math.round(
+                        228 -
+                        glow * 35
+                    );
+
+            }
+
+
+            alpha =
+                Math.min(
+                    0.95,
+                    alpha +
+                    glow * 0.62
+                );
+
+
+            size *=
+                1 +
+                glow * 0.75;
+
+
+            ctx.fillStyle =
+                `rgba(
+                    ${red},
+                    ${green},
+                    ${blue},
+                    ${alpha}
+                )`;
+
+        } else {
+
+            ctx.fillStyle =
+                `rgba(
+                    218,
+                    230,
+                    222,
+                    ${alpha}
+                )`;
+
+        }
+
+
+        ctx.beginPath();
+
+
+        ctx.arc(
+            particle.renderX,
+            particle.renderY,
+            size,
+            0,
+            Math.PI * 2
+        );
+
+
+        ctx.fill();
+
+    }
+
+}
+
+
+/* =========================================================
+   DRAW WISPS
+========================================================= */
+
+function drawWisps() {
+
+    if (
+        !features.wisps
+    ) {
+
+        return;
+
+    }
+
+
+    for (
+        const wisp of wisps
+    ) {
+
+        const life =
+            wisp.life /
+            wisp.maxLife;
+
+
+        /*
+            Fade in, then fade out.
+        */
+
+        const fade =
+            Math.sin(
+                life *
+                Math.PI
+            );
+
+
+        const alpha =
+            0.16 *
+            fade;
+
+
+        ctx.fillStyle =
+            `rgba(
+                175,
+                230,
+                205,
+                ${alpha}
+            )`;
+
+
+        ctx.beginPath();
+
+
+        ctx.arc(
+            wisp.x,
+            wisp.y,
+            wisp.size,
+            0,
+            Math.PI * 2
+        );
+
+
+        ctx.fill();
+
+    }
+
+}
+
+
+/* =========================================================
+   CAMERA
+========================================================= */
+
+function getCamera(
+    time
+) {
+
+    if (
+        !features.cameraDrift
+    ) {
+
+        return {
+            x: 0,
+            y: 0
+        };
+
+    }
+
+
+    return {
+
+        x:
+            Math.sin(
+                time * 0.00015
+            ) *
+            3.5,
+
+        y:
+            Math.cos(
+                time * 0.00012
+            ) *
+            2.5
+
+    };
+
+}
+
+
+/* =========================================================
+   MAIN LOOP
+========================================================= */
+
+let lastTime = 0;
+
+
+function draw(
+    time
+) {
+
+    const delta =
+        lastTime
+            ? Math.min(
+                (
+                    time -
+                    lastTime
+                ) / 1000,
+                0.033
+            )
+            : 0.016;
+
+
+    lastTime =
+        time;
+
+
+    /*
+        Smooth cursor.
+    */
+
+    const smoothing =
+        1 -
+        Math.exp(
+            -SETTINGS.mouseSpeed *
+            delta
+        );
+
+
+    mouse.x +=
+        (
+            mouse.targetX -
+            mouse.x
+        ) *
+        smoothing;
+
+
+    mouse.y +=
+        (
+            mouse.targetY -
+            mouse.y
+        ) *
+        smoothing;
+
+
+    /*
+        Update waves.
+    */
+
+    if (
+        features.shockwaves
+    ) {
+
+        for (
+            let i =
+                waves.length - 1;
+
+            i >= 0;
+
+            i--
+        ) {
+
+            waves[i].age +=
+                delta;
+
+
+            if (
+                waves[i].age >
+                SETTINGS.waveLife
+            ) {
+
+                waves.splice(
+                    i,
+                    1
+                );
+
+            }
+
+        }
+
+    } else {
+
+        waves.length = 0;
+
+    }
+
+
+    const blob =
+        getBlob();
+
+
+    /*
+        Update simulation.
+    */
+
+    updateParticles(
+        time,
+        delta,
+        blob
+    );
+
+
+    updateWisps(
+        delta,
+        blob
+    );
+
+
+    /*
+        Draw.
+    */
+
+    ctx.save();
+
+
+    const camera =
+        getCamera(
+            time
+        );
+
+
+    ctx.translate(
+        camera.x,
+        camera.y
+    );
+
+
+    /*
+        Background is drawn without
+        additive blending.
+    */
+
+    ctx.globalCompositeOperation =
+        "source-over";
+
+
+    drawBackground(
+        blob,
+        time
+    );
+
+
+    /*
+        Atmospheric elements.
+    */
+
+    ctx.globalCompositeOperation =
+        features.additive
+            ? "screen"
+            : "source-over";
+
+
+    drawCoreGlow(
+        blob
+    );
+
+
+    drawFogLayers(
+        blob
+    );
+
+
+    drawWaves(
+        blob
+    );
+
+
+    drawWisps();
+
+
+    drawParticles(
+        time
+    );
+
+
+    ctx.restore();
+
+
+    requestAnimationFrame(
+        draw
+    );
+
+}
+
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+canvas.addEventListener(
+    "pointermove",
+    event => {
+
+        mouse.targetX =
+            event.clientX /
+            width;
+
+        mouse.targetY =
+            event.clientY /
+            height;
+
+        mouse.active =
+            true;
+
+    },
+    {
+        passive: true
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerdown",
+    event => {
+
+        mouse.down =
+            true;
+
+        mouse.targetX =
+            event.clientX /
+            width;
+
+        mouse.targetY =
+            event.clientY /
+            height;
+
+        createWave();
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerup",
+    () => {
+
+        mouse.down =
+            false;
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointercancel",
+    () => {
+
+        mouse.down =
+            false;
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerleave",
+    () => {
+
+        mouse.active =
+            false;
+
+        mouse.targetX =
+            0.72;
+
+        mouse.targetY =
+            0.5;
+
+    }
+);
+
+
+/* =========================================================
+   CONTROLS
+========================================================= */
+
+const checkboxes =
+    document.querySelectorAll(
+        "[data-feature]"
+    );
+
+
+for (
+    const checkbox of checkboxes
+) {
+
+    checkbox.addEventListener(
+        "change",
+        () => {
+
+            const feature =
+                checkbox.dataset.feature;
+
+
+            features[feature] =
+                checkbox.checked;
+
+
+            /*
+                Some features need
+                their supporting data rebuilt.
+            */
+
+            if (
+                feature ===
+                "backgroundDust"
+            ) {
+
+                createDust();
+
+            }
+
+
+            if (
+                feature ===
+                "performance"
+            ) {
+
+                createParticles();
+                createDust();
+
+            }
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   TOGGLE ALL
+========================================================= */
+
+const toggleAll =
+    document.getElementById(
+        "toggleAll"
+    );
+
+
+toggleAll.addEventListener(
+    "click",
+    () => {
+
+        const shouldEnable =
+            Object.values(
+                features
+            ).some(
+                value =>
+                    value === false
+            );
+
+
+        for (
+            const checkbox of
+            checkboxes
+        ) {
+
+            checkbox.checked =
+                shouldEnable;
+
+
+            features[
+                checkbox.dataset.feature
+            ] =
+                shouldEnable;
+
+        }
+
+
+        createParticles();
+        createDust();
+
+    }
+);
+
+
+/* =========================================================
+   HIDE / SHOW UI
+========================================================= */
+
+const controls =
+    document.getElementById(
+        "controls"
+    );
+
+
+window.addEventListener(
+    "keydown",
+    event => {
+
+        if (
+            event.key
+                .toLowerCase() ===
+            "h"
+        ) {
+
+            controls.classList.toggle(
+                "hidden"
+            );
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+   START
+========================================================= */
+
+window.addEventListener(
+    "resize",
+    resize
+);
+
+
+resize();
+
+
+requestAnimationFrame(
+    draw
+);
+
+</script>
+
+</body>
+</html>
+```

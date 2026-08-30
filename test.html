@@ -1,0 +1,1508 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Interactive Fog Blob</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    html,
+    body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background:
+            radial-gradient(
+                circle at 50% 50%,
+                #303530 0%,
+                #242824 48%,
+                #171917 100%
+            );
+    }
+
+    body {
+        touch-action: none;
+    }
+
+    canvas {
+        position: fixed;
+        inset: 0;
+
+        width: 100%;
+        height: 100%;
+
+        display: block;
+
+        cursor: crosshair;
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+/* =========================================================
+   INTERACTIVE FOG BLOB
+   =========================================================
+
+   Features:
+   - Organic particle cloud
+   - Cursor attraction / stretching
+   - Real particle velocity
+   - Click shockwaves
+   - Multiple simultaneous waves
+   - Wave compression
+   - Wave lighting
+   - Turbulent wake
+   - Layered particle depth
+   - Touch / pointer support
+   - Responsive particle count
+   - High-DPI rendering
+   - Frame-rate independent motion
+*/
+
+
+/* =========================================================
+   CANVAS
+========================================================= */
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d", {
+    alpha: true
+});
+
+let width = 0;
+let height = 0;
+let dpr = 1;
+
+
+/* =========================================================
+   SETTINGS
+========================================================= */
+
+const SETTINGS = {
+
+    /*
+        Base particle density.
+
+        Increase for a denser cloud.
+    */
+    particleDensity: 20 / 320,
+
+    minParticles: 1800,
+    maxParticles: 4800,
+
+    /*
+        Maximum simultaneous shockwaves.
+    */
+    maxWaves: 8,
+
+    /*
+        How quickly the blob follows the cursor.
+    */
+    mouseSmoothness: 5,
+
+    /*
+        Blob size relative to viewport.
+    */
+    blobScale: 0.27,
+
+    /*
+        Cursor stretch.
+    */
+    maxStretch: 1.75,
+
+    /*
+        Particle damping.
+    */
+    damping: 0.965,
+
+    /*
+        Background fade.
+
+        A tiny amount of persistence helps
+        the motion feel softer.
+    */
+    trailAlpha: 0.18
+};
+
+
+/* =========================================================
+   RESIZE
+========================================================= */
+
+function getParticleCount() {
+
+    const area =
+        width *
+        height;
+
+    return Math.min(
+        SETTINGS.maxParticles,
+        Math.max(
+            SETTINGS.minParticles,
+            Math.floor(
+                area *
+                SETTINGS.particleDensity
+            )
+        )
+    );
+}
+
+
+function resize() {
+
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2
+    );
+
+    canvas.width =
+        Math.floor(width * dpr);
+
+    canvas.height =
+        Math.floor(height * dpr);
+
+    canvas.style.width =
+        `${width}px`;
+
+    canvas.style.height =
+        `${height}px`;
+
+    ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+    );
+
+    createParticles();
+}
+
+
+/* =========================================================
+   MOUSE / POINTER
+========================================================= */
+
+const mouse = {
+
+    x: 0.72,
+    y: 0.5,
+
+    targetX: 0.72,
+    targetY: 0.5,
+
+    active: false,
+
+    down: false
+
+};
+
+
+/* =========================================================
+   BLOB
+========================================================= */
+
+function getBlob() {
+
+    const centerX =
+        width * 0.48;
+
+    const centerY =
+        height * 0.5;
+
+    const radius =
+        Math.min(width, height) *
+        SETTINGS.blobScale;
+
+    const cursorX =
+        mouse.x * width;
+
+    const cursorY =
+        mouse.y * height;
+
+    let dx =
+        cursorX -
+        centerX;
+
+    let dy =
+        cursorY -
+        centerY;
+
+    const distance =
+        Math.hypot(dx, dy);
+
+    if (distance > 0.0001) {
+
+        dx /= distance;
+        dy /= distance;
+
+    } else {
+
+        dx = 1;
+        dy = 0;
+
+    }
+
+    const reach =
+        Math.min(
+            distance,
+            radius * SETTINGS.maxStretch
+        );
+
+    return {
+
+        centerX,
+        centerY,
+
+        radius,
+
+        cursorX,
+        cursorY,
+
+        directionX: dx,
+        directionY: dy,
+
+        distance,
+
+        reach,
+
+        angle:
+            Math.atan2(
+                dy,
+                dx
+            )
+
+    };
+}
+
+
+/* =========================================================
+   PARTICLES
+========================================================= */
+
+const particles = [];
+
+
+function createParticles() {
+
+    particles.length = 0;
+
+    const count =
+        getParticleCount();
+
+    for (let i = 0; i < count; i++) {
+
+        const angle =
+            Math.random() *
+            Math.PI *
+            2;
+
+        /*
+            sqrt gives a more natural distribution
+            through the interior of the blob.
+        */
+        const radius =
+            Math.sqrt(
+                Math.random()
+            );
+
+        const depth =
+            Math.random();
+
+        particles.push({
+
+            angle,
+
+            radius,
+
+            depth,
+
+            /*
+                Base size.
+            */
+            size:
+                0.55 +
+                Math.random() * 2.15,
+
+            /*
+                Individual transparency.
+            */
+            opacity:
+                0.35 +
+                Math.random() * 0.65,
+
+            /*
+                Organic animation phase.
+            */
+            phase:
+                Math.random() *
+                Math.PI *
+                2,
+
+            /*
+                Individual rotational movement.
+            */
+            drift:
+                (
+                    Math.random() -
+                    0.5
+                ) *
+                0.18,
+
+            /*
+                Turbulence personality.
+            */
+            turbulence:
+                0.4 +
+                Math.random() *
+                1.2,
+
+            /*
+                Particle velocity.
+            */
+            vx: 0,
+            vy: 0,
+
+            /*
+                Temporary wave lighting.
+            */
+            glow: 0
+
+        });
+
+    }
+}
+
+
+/* =========================================================
+   WAVES
+========================================================= */
+
+const waves = [];
+
+
+function createWave() {
+
+    const blob =
+        getBlob();
+
+    /*
+        Start at the stretched tip.
+    */
+    const tipDistance =
+        blob.radius +
+        blob.reach * 0.78;
+
+    waves.push({
+
+        x:
+            blob.centerX +
+            blob.directionX *
+            tipDistance,
+
+        y:
+            blob.centerY +
+            blob.directionY *
+            tipDistance,
+
+        /*
+            Wave travels toward the center
+            and through the opposite side.
+        */
+        directionX:
+            -blob.directionX,
+
+        directionY:
+            -blob.directionY,
+
+        age: 0,
+
+        /*
+            Individual wave strength.
+        */
+        strength:
+            0.85 +
+            Math.random() * 0.25,
+
+        /*
+            Slight variation keeps
+            simultaneous waves from
+            looking identical.
+        */
+        speed:
+            2.8 +
+            Math.random() * 0.55
+
+    });
+
+    if (
+        waves.length >
+        SETTINGS.maxWaves
+    ) {
+        waves.shift();
+    }
+}
+
+
+/* =========================================================
+   WAVE FORCE
+========================================================= */
+
+function applyWaveForce(
+    particle,
+    px,
+    py,
+    wave,
+    blob,
+    delta
+) {
+
+    const dx =
+        px -
+        wave.x;
+
+    const dy =
+        py -
+        wave.y;
+
+    /*
+        Distance along wave direction.
+    */
+    const projected =
+        dx *
+        wave.directionX +
+        dy *
+        wave.directionY;
+
+    /*
+        Perpendicular distance.
+    */
+    const perpendicular =
+        Math.abs(
+            dx *
+                wave.directionY -
+            dy *
+                wave.directionX
+        );
+
+    /*
+        Wave position.
+    */
+    const wavePosition =
+        wave.age *
+        blob.radius *
+        wave.speed;
+
+    const distanceFromWave =
+        projected -
+        wavePosition;
+
+    /*
+        Broad wave influence.
+    */
+    const halo =
+        Math.exp(
+            -(
+                distanceFromWave *
+                distanceFromWave
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                0.12
+            )
+        );
+
+    /*
+        Narrow bright ridge.
+    */
+    const core =
+        Math.exp(
+            -(
+                distanceFromWave *
+                distanceFromWave
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                0.018
+            )
+        );
+
+    /*
+        Width of the wave.
+    */
+    const spread =
+        Math.exp(
+            -(
+                perpendicular *
+                perpendicular
+            ) /
+            (
+                blob.radius *
+                blob.radius *
+                1.7
+            )
+        );
+
+    const influence =
+        (
+            core * 1.1 +
+            halo * 0.3
+        ) *
+        spread *
+        wave.strength;
+
+    if (influence < 0.001) {
+        return 0;
+    }
+
+    /*
+        Compress particles toward the wave ridge.
+    */
+    const compression =
+        distanceFromWave *
+        0.018 *
+        influence;
+
+    particle.vx -=
+        wave.directionX *
+        compression *
+        delta *
+        60;
+
+    particle.vy -=
+        wave.directionY *
+        compression *
+        delta *
+        60;
+
+    /*
+        Small sideways turbulence.
+    */
+    const side =
+        Math.sin(
+            perpendicular * 0.025 +
+            particle.phase
+        );
+
+    particle.vx +=
+        wave.directionY *
+        side *
+        influence *
+        0.018;
+
+    particle.vy -=
+        wave.directionX *
+        side *
+        influence *
+        0.018;
+
+    return influence;
+}
+
+
+/* =========================================================
+   UPDATE PARTICLES
+========================================================= */
+
+function updateParticles(
+    time,
+    delta,
+    blob
+) {
+
+    for (const particle of particles) {
+
+        /*
+            Organic rotation.
+        */
+        particle.angle +=
+            particle.drift *
+            delta;
+
+        /*
+            Slow turbulence.
+        */
+        const turbulence =
+            Math.sin(
+                time * 0.00045 +
+                particle.phase
+            ) *
+            particle.turbulence;
+
+        const turbulenceY =
+            Math.cos(
+                time * 0.00037 +
+                particle.phase * 1.7
+            ) *
+            particle.turbulence;
+
+        /*
+            Directional particle position.
+        */
+        const boundaryNoise =
+            1 +
+            Math.sin(
+                particle.angle * 3 +
+                particle.phase
+            ) *
+            0.055 +
+            Math.sin(
+                particle.angle * 7 -
+                particle.phase
+            ) *
+            0.025;
+
+        let particleRadius =
+            blob.radius *
+            particle.radius *
+            boundaryNoise;
+
+        /*
+            Organic local coordinates.
+        */
+        let x =
+            blob.centerX +
+            Math.cos(
+                particle.angle
+            ) *
+            particleRadius;
+
+        let y =
+            blob.centerY +
+            Math.sin(
+                particle.angle
+            ) *
+            particleRadius *
+            0.92;
+
+        /*
+            Stretch toward cursor.
+
+            Stronger near the front edge.
+        */
+        const towardCursor =
+            Math.max(
+                0,
+                Math.cos(
+                    particle.angle -
+                    blob.angle
+                )
+            );
+
+        const stretch =
+            Math.pow(
+                towardCursor,
+                4.5
+            ) *
+            (
+                blob.reach /
+                blob.radius
+            ) *
+            Math.min(
+                1,
+                blob.distance /
+                (blob.radius * 0.5)
+            );
+
+        x +=
+            blob.directionX *
+            blob.radius *
+            0.78 *
+            stretch *
+            particle.radius;
+
+        y +=
+            blob.directionY *
+            blob.radius *
+            0.78 *
+            stretch *
+            particle.radius;
+
+        /*
+            Natural cloud movement.
+        */
+        x +=
+            turbulence *
+            0.55 *
+            particle.depth;
+
+        y +=
+            turbulenceY *
+            0.55 *
+            particle.depth;
+
+        /*
+            Reset glow every frame.
+        */
+        particle.glow *=
+            Math.pow(
+                0.015,
+                delta
+            );
+
+        /*
+            Apply all waves.
+        */
+        for (const wave of waves) {
+
+            particle.glow =
+                Math.max(
+                    particle.glow,
+                    applyWaveForce(
+                        particle,
+                        x,
+                        y,
+                        wave,
+                        blob,
+                        delta
+                    )
+                );
+
+        }
+
+        /*
+            Cursor attraction.
+
+            This gives the blob a subtle
+            "living" response even without
+            clicking.
+        */
+        const cursorPull =
+            Math.min(
+                blob.distance /
+                blob.radius,
+                1
+            );
+
+        const attraction =
+            Math.pow(
+                cursorPull,
+                1.4
+            ) *
+            0.004;
+
+        particle.vx +=
+            blob.directionX *
+            attraction;
+
+        particle.vy +=
+            blob.directionY *
+            attraction;
+
+        /*
+            Gentle internal swirling.
+        */
+        const swirl =
+            0.0009 *
+            (
+                1 -
+                particle.radius
+            );
+
+        particle.vx +=
+            -Math.sin(
+                particle.angle
+            ) *
+            swirl;
+
+        particle.vy +=
+            Math.cos(
+                particle.angle
+            ) *
+            swirl;
+
+        /*
+            Velocity damping.
+        */
+        const damping =
+            Math.pow(
+                SETTINGS.damping,
+                delta * 60
+            );
+
+        particle.vx *= damping;
+        particle.vy *= damping;
+
+        /*
+            Limit velocity.
+        */
+        const velocity =
+            Math.hypot(
+                particle.vx,
+                particle.vy
+            );
+
+        const maxVelocity =
+            blob.radius *
+            0.015;
+
+        if (
+            velocity >
+            maxVelocity
+        ) {
+
+            const scale =
+                maxVelocity /
+                velocity;
+
+            particle.vx *= scale;
+            particle.vy *= scale;
+
+        }
+
+        /*
+            Apply velocity.
+        */
+        x +=
+            particle.vx *
+            delta *
+            60;
+
+        y +=
+            particle.vy *
+            delta *
+            60;
+
+        /*
+            Store temporary render position.
+        */
+        particle.renderX = x;
+        particle.renderY = y;
+    }
+}
+
+
+/* =========================================================
+   DRAW BACKGROUND GLOW
+========================================================= */
+
+function drawBackground(blob) {
+
+    const gradient =
+        ctx.createRadialGradient(
+            blob.centerX,
+            blob.centerY,
+            0,
+            blob.centerX,
+            blob.centerY,
+            blob.radius * 1.7
+        );
+
+    gradient.addColorStop(
+        0,
+        "rgba(220,230,222,0.055)"
+    );
+
+    gradient.addColorStop(
+        0.4,
+        "rgba(190,205,194,0.025)"
+    );
+
+    gradient.addColorStop(
+        1,
+        "rgba(150,160,150,0)"
+    );
+
+    ctx.fillStyle =
+        gradient;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        blob.centerX,
+        blob.centerY,
+        blob.radius * 1.7,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+}
+
+
+/* =========================================================
+   DRAW SOFT BODY
+========================================================= */
+
+function drawBody(
+    blob
+) {
+
+    const body =
+        ctx.createRadialGradient(
+
+            blob.centerX -
+                blob.radius * 0.18,
+
+            blob.centerY -
+                blob.radius * 0.2,
+
+            blob.radius * 0.02,
+
+            blob.centerX,
+            blob.centerY,
+
+            blob.radius * 1.22
+
+        );
+
+    body.addColorStop(
+        0,
+        "rgba(235,240,235,0.12)"
+    );
+
+    body.addColorStop(
+        0.3,
+        "rgba(210,220,212,0.065)"
+    );
+
+    body.addColorStop(
+        0.65,
+        "rgba(180,195,184,0.022)"
+    );
+
+    body.addColorStop(
+        1,
+        "rgba(150,160,150,0)"
+    );
+
+    ctx.fillStyle =
+        body;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        blob.centerX,
+        blob.centerY,
+        blob.radius * 1.22,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+}
+
+
+/* =========================================================
+   DRAW PARTICLES
+========================================================= */
+
+function drawParticles(
+    time
+) {
+
+    for (const particle of particles) {
+
+        let x =
+            particle.renderX;
+
+        let y =
+            particle.renderY;
+
+        /*
+            Base depth-based appearance.
+        */
+        let alpha =
+            0.07 +
+            0.22 *
+            (1 - particle.radius);
+
+        alpha *=
+            particle.opacity;
+
+        /*
+            Deeper particles are slightly
+            softer and smaller.
+        */
+        let size =
+            particle.size *
+            (
+                0.7 +
+                (1 - particle.radius) *
+                1.35
+            );
+
+        size *=
+            0.82 +
+            particle.depth *
+            0.28;
+
+        /*
+            Gentle breathing.
+        */
+        const pulse =
+            Math.sin(
+                time * 0.001 +
+                particle.phase
+            );
+
+        size *=
+            1 +
+            pulse *
+            0.025;
+
+        /*
+            Wave glow.
+        */
+        const glow =
+            Math.min(
+                1,
+                particle.glow
+            );
+
+        if (glow > 0.008) {
+
+            const red =
+                Math.round(
+                    225 *
+                    (
+                        1 -
+                        glow * 0.9
+                    )
+                );
+
+            const green =
+                Math.round(
+                    232 +
+                    23 * glow
+                );
+
+            const blue =
+                Math.round(
+                    225 *
+                    (
+                        1 -
+                        glow * 0.52
+                    )
+                );
+
+            alpha =
+                Math.min(
+                    0.96,
+                    alpha +
+                    glow * 0.65
+                );
+
+            size *=
+                1 +
+                glow * 0.8;
+
+            ctx.fillStyle =
+                `rgba(
+                    ${red},
+                    ${green},
+                    ${blue},
+                    ${alpha}
+                )`;
+
+        } else {
+
+            ctx.fillStyle =
+                `rgba(
+                    225,
+                    232,
+                    225,
+                    ${alpha}
+                )`;
+
+        }
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+}
+
+
+/* =========================================================
+   DRAW WAVE HALOS
+========================================================= */
+
+function drawWaveHalos(
+    blob
+) {
+
+    for (const wave of waves) {
+
+        const progress =
+            wave.age *
+            wave.speed;
+
+        const distance =
+            progress *
+            blob.radius;
+
+        const x =
+            wave.x +
+            wave.directionX *
+            distance;
+
+        const y =
+            wave.y +
+            wave.directionY *
+            distance;
+
+        const fade =
+            Math.max(
+                0,
+                1 -
+                wave.age / 1.45
+            );
+
+        if (fade <= 0) {
+            continue;
+        }
+
+        const gradient =
+            ctx.createRadialGradient(
+                x,
+                y,
+                0,
+                x,
+                y,
+                blob.radius * 0.55
+            );
+
+        gradient.addColorStop(
+            0,
+            `rgba(
+                235,
+                250,
+                240,
+                ${0.035 * fade}
+            )`
+        );
+
+        gradient.addColorStop(
+            0.35,
+            `rgba(
+                210,
+                235,
+                215,
+                ${0.015 * fade}
+            )`
+        );
+
+        gradient.addColorStop(
+            1,
+            "rgba(180,200,185,0)"
+        );
+
+        ctx.fillStyle =
+            gradient;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            blob.radius * 0.55,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+}
+
+
+/* =========================================================
+   MAIN DRAW LOOP
+========================================================= */
+
+let lastTime = 0;
+
+
+function draw(time) {
+
+    /*
+        Delta in seconds.
+    */
+    const delta =
+        lastTime
+            ? Math.min(
+                (time - lastTime) / 1000,
+                0.033
+            )
+            : 0.016;
+
+    lastTime =
+        time;
+
+
+    /* -----------------------------------------------
+       SMOOTH POINTER
+    ----------------------------------------------- */
+
+    const smoothing =
+        1 -
+        Math.exp(
+            -SETTINGS.mouseSmoothness *
+            delta
+        );
+
+    mouse.x +=
+        (
+            mouse.targetX -
+            mouse.x
+        ) *
+        smoothing;
+
+    mouse.y +=
+        (
+            mouse.targetY -
+            mouse.y
+        ) *
+        smoothing;
+
+
+    /* -----------------------------------------------
+       UPDATE WAVES
+    ----------------------------------------------- */
+
+    for (
+        let i = waves.length - 1;
+        i >= 0;
+        i--
+    ) {
+
+        waves[i].age +=
+            delta;
+
+        if (
+            waves[i].age >
+            1.45
+        ) {
+
+            waves.splice(
+                i,
+                1
+            );
+
+        }
+    }
+
+
+    /* -----------------------------------------------
+       BLOB
+    ----------------------------------------------- */
+
+    const blob =
+        getBlob();
+
+
+    /* -----------------------------------------------
+       PARTICLES
+    ----------------------------------------------- */
+
+    updateParticles(
+        time,
+        delta,
+        blob
+    );
+
+
+    /* -----------------------------------------------
+       CLEAR
+    ----------------------------------------------- */
+
+    ctx.clearRect(
+        0,
+        0,
+        width,
+        height
+    );
+
+
+    ctx.save();
+
+    /*
+        Screen blending creates the
+        luminous fog appearance.
+    */
+    ctx.globalCompositeOperation =
+        "screen";
+
+
+    /* -----------------------------------------------
+       BACKGROUND LIGHT
+    ----------------------------------------------- */
+
+    drawBackground(
+        blob
+    );
+
+
+    /* -----------------------------------------------
+       WAVE HALOS
+    ----------------------------------------------- */
+
+    drawWaveHalos(
+        blob
+    );
+
+
+    /* -----------------------------------------------
+       SOFT BODY
+    ----------------------------------------------- */
+
+    drawBody(
+        blob
+    );
+
+
+    /* -----------------------------------------------
+       PARTICLES
+    ----------------------------------------------- */
+
+    drawParticles(
+        time
+    );
+
+
+    ctx.restore();
+
+
+    requestAnimationFrame(
+        draw
+    );
+}
+
+
+/* =========================================================
+   POINTER INPUT
+========================================================= */
+
+canvas.addEventListener(
+    "pointermove",
+    event => {
+
+        mouse.targetX =
+            event.clientX /
+            width;
+
+        mouse.targetY =
+            event.clientY /
+            height;
+
+        mouse.active =
+            true;
+
+    },
+    {
+        passive: true
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerdown",
+    event => {
+
+        mouse.down =
+            true;
+
+        mouse.targetX =
+            event.clientX /
+            width;
+
+        mouse.targetY =
+            event.clientY /
+            height;
+
+        createWave();
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerup",
+    () => {
+
+        mouse.down =
+            false;
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointercancel",
+    () => {
+
+        mouse.down =
+            false;
+
+    }
+);
+
+
+canvas.addEventListener(
+    "pointerleave",
+    () => {
+
+        mouse.active =
+            false;
+
+        mouse.targetX =
+            0.72;
+
+        mouse.targetY =
+            0.5;
+
+    }
+);
+
+
+/* =========================================================
+   RESIZE
+========================================================= */
+
+window.addEventListener(
+    "resize",
+    resize
+);
+
+
+/* =========================================================
+   START
+========================================================= */
+
+resize();
+
+requestAnimationFrame(
+    draw
+);
+
+</script>
+
+</body>
+</html>
+```
