@@ -146,7 +146,7 @@ html, body {
 .hero-text {
     font-family: 'Kyiv Titling', sans-serif;
     font-size: clamp(48px, 9vw, 120px);
-    line-height: 1;
+    line-height: 1.2;
     margin: 0;
 }
 
@@ -156,6 +156,7 @@ html, body {
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
+    padding-bottom: 0.15em;
 }
 
 .hero-subtitle {
@@ -279,7 +280,7 @@ html, body {
     font-family: 'Kyiv Serif', serif;
     font-size: clamp(54px, 7vw, 108px);
     font-weight: 600;
-    line-height: 0.95;
+    line-height: 1.1;
     letter-spacing: -0.045em;
     background: linear-gradient(135deg, #f5fff8 20%, #83e7ae 100%);
     -webkit-background-clip: text;
@@ -329,7 +330,7 @@ html, body {
     font-family: 'Kyiv Serif', serif;
     font-size: clamp(52px, 7vw, 100px);
     font-weight: 600;
-    line-height: 0.95;
+    line-height: 1.1;
     letter-spacing: -0.045em;
     background: linear-gradient(135deg, #eaf8ff 12%, #80d8e9 54%, #8ee6ae 100%);
     -webkit-background-clip: text;
@@ -386,7 +387,7 @@ html, body {
 .preview-list { position: absolute; left: 30%; top: 22%; width: 39%; height: 9%; border-radius: 4px; background: rgba(230,255,238,0.25); box-shadow: 0 34px 0 rgba(230,255,238,0.17), 0 68px 0 rgba(230,255,238,0.1); }
 .preview-list.short { top: 71%; width: 24%; box-shadow: none; }
 .preview-ring { position: absolute; right: 12%; top: 27%; width: 27%; aspect-ratio: 1; border: 10px solid #70d991; border-left-color: rgba(112,217,145,0.18); border-radius: 50%; }
-.preview-lock { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); color: #a1ebba; font-size: 68px; line-height: 1; }
+.preview-lock { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); color: #a1ebba; font-size: 68px; line-height: 1.1; }
 .preview-line { position: absolute; left: 22%; right: 22%; bottom: 24%; height: 7px; border-radius: 999px; background: rgba(231,255,238,0.26); }.preview-line.middle { bottom: 17%; right: 33%; }.preview-line.short { bottom: 10%; right: 47%; }
 
 /* ---------- GITHUB ---------- */
@@ -414,13 +415,13 @@ html, body {
 .github-card-heading a:hover { color: #99ffb8; }
 .github-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 44px 0 0; }
 .github-stats > div { padding: 20px; border-radius: 14px; background: rgba(255,255,255,0.045); }
-.github-stats dt { color: rgba(242,244,241,0.58); font-size: 14px; }.github-stats dd { margin: 6px 0 0; color: #d9ffe5; font-family: 'Kyiv Serif', serif; font-size: clamp(42px, 6vw, 68px); line-height: 1; }
+.github-stats dt { color: rgba(242,244,241,0.58); font-size: 14px; }.github-stats dd { margin: 6px 0 0; color: #d9ffe5; font-family: 'Kyiv Serif', serif; font-size: clamp(42px, 6vw, 68px); line-height: 1.1; }
 
 /* ---------- CONTACT ---------- */
 .contact-section { position: relative; isolation: isolate; overflow: hidden; min-height: 78vh; display: grid; place-items: center; padding: 96px clamp(24px, 10vw, 160px); background: #141613; }
 .contact-decor { position: absolute; inset: 0; z-index: 0; opacity: 0.75; background: radial-gradient(ellipse 52% 65% at 70% 52%, rgba(54,124,75,0.17), transparent 72%), linear-gradient(rgba(150,230,174,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(150,230,174,0.045) 1px, transparent 1px); background-size: auto, 42px 42px, 42px 42px; mask-image: linear-gradient(to right, transparent, black 26%, black 78%, transparent); }
 .contact-content { position: relative; z-index: 1; width: min(100%, 900px); }
-.contact-content h2 { margin: 0; font-family: 'Kyiv Serif', serif; font-size: clamp(54px, 7vw, 102px); font-weight: 600; line-height: 0.94; letter-spacing: -0.045em; background: linear-gradient(135deg, #f1fbff 8%, #96d5ff 52%, #a9f3c1 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.contact-content h2 { margin: 0; font-family: 'Kyiv Serif', serif; font-size: clamp(54px, 7vw, 102px); font-weight: 600; line-height: 1.1; letter-spacing: -0.045em; background: linear-gradient(135deg, #f1fbff 8%, #96d5ff 52%, #a9f3c1 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .contact-content .section-kicker { color: #96d5ff; }
 .contact-intro { max-width: 550px; margin: 28px 0 0; color: rgba(218, 238, 250, 0.74); font-size: clamp(18px, 2vw, 24px); line-height: 1.45; }
 .contact-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
