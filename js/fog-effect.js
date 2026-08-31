@@ -7,6 +7,8 @@ class BioluminescentFog {
         this.height = 0;
         this.dpr = 1;
         this.lastTime = 0;
+        this.isVisible = true;
+        this.drawBound = this.draw.bind(this);
 
         this.features = {
             backgroundGradient: true,
@@ -54,6 +56,7 @@ class BioluminescentFog {
         this.dust = [];
         this.wisps = [];
         this.waves = [];
+        this.isVisible = true;
 
         this.init();
     }
@@ -62,7 +65,31 @@ class BioluminescentFog {
         window.addEventListener("resize", () => this.resize());
         this.setupInputs();
         this.resize();
-        requestAnimationFrame((t) => this.draw(t));
+
+        document.addEventListener("visibilitychange", () => {
+            this.isVisible = document.visibilityState === "visible";
+            if (!this.isVisible) {
+                window.animationManager.unregister(this.drawBound);
+            } else {
+                window.animationManager.register(this.drawBound);
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            this.isVisible = entries[0].isIntersecting;
+            if (this.isVisible) {
+                window.animationManager.register(this.drawBound);
+            } else {
+                window.animationManager.unregister(this.drawBound);
+            }
+        }, { threshold: 0.1 });
+        observer.observe(this.canvas);
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.draw(0);
+        } else {
+            window.animationManager.register(this.drawBound);
+        }
     }
 
     setupInputs() {
@@ -99,16 +126,14 @@ class BioluminescentFog {
     }
 
     getParticleCount() {
-        if (this.features.performance) {
-            return Math.floor(this.settings.minParticles * 0.65);
-        }
-        return Math.min(
-            this.settings.maxParticles,
-            Math.max(
-                this.settings.minParticles,
-                Math.floor(this.width * this.height * this.settings.density)
-            )
-        );
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const isLowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+                         (navigator.deviceMemory && navigator.deviceMemory <= 4);
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 500;
+        if (isMobile) return 1200;
+        if (isLowEnd) return 2500;
+        return 4600;
     }
 
     createParticles() {
@@ -135,7 +160,8 @@ class BioluminescentFog {
 
     createDust() {
         this.dust = [];
-        const count = this.features.performance ? 90 : this.settings.dustCount;
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const count = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : (isMobile ? 100 : this.settings.dustCount);
         for (let i = 0; i < count; i++) {
             this.dust.push({
                 x: Math.random() * this.width,
@@ -456,6 +482,7 @@ class BioluminescentFog {
     }
 
     draw(time) {
+        if (!this.isVisible) return;
         const delta = this.lastTime ? Math.min((time - this.lastTime) / 1000, 0.033) : 0.016;
         this.lastTime = time;
 
@@ -484,7 +511,5 @@ class BioluminescentFog {
         this.drawWisps();
         this.drawParticles(time);
         this.ctx.restore();
-
-        requestAnimationFrame((t) => this.draw(t));
     }
 }

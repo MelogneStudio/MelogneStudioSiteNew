@@ -4,10 +4,36 @@ class NodeNetwork {
         this.ctx = canvas.getContext("2d");
         this.nodes = [];
         this.linkDistance = 150;
+        this.isVisible = true;
+        this.animateBound = this.animate.bind(this);
         this.resize = this.resize.bind(this);
         new ResizeObserver(this.resize).observe(canvas.parentElement);
         this.resize();
-        requestAnimationFrame((time) => this.animate(time));
+
+        document.addEventListener("visibilitychange", () => {
+            this.isVisible = document.visibilityState === "visible";
+            if (this.isVisible) {
+                window.animationManager.register(this.animateBound);
+            } else {
+                window.animationManager.unregister(this.animateBound);
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            this.isVisible = entries[0].isIntersecting;
+            if (this.isVisible) {
+                window.animationManager.register(this.animateBound);
+            } else {
+                window.animationManager.unregister(this.animateBound);
+            }
+        }, { threshold: 0.1 });
+        observer.observe(this.canvas);
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.animate(0);
+        } else {
+            window.animationManager.register(this.animateBound);
+        }
     }
 
     resize() {
@@ -22,6 +48,7 @@ class NodeNetwork {
     }
 
     animate(time) {
+        if (!this.isVisible) return;
         this.ctx.clearRect(0, 0, this.width, this.height);
         for (const node of this.nodes) {
             node.x += node.vx; node.y += node.vy;
@@ -31,7 +58,7 @@ class NodeNetwork {
         for (let i = 0; i < this.nodes.length; i++) for (let j = i + 1; j < this.nodes.length; j++) {
             const a = this.nodes[i], b = this.nodes[j], distance = Math.hypot(a.x - b.x, a.y - b.y);
             if (distance >= this.linkDistance) continue;
-            this.ctx.strokeStyle = `rgba(120, 220, 160, ${(1 - distance / this.linkDistance) * 0.75})`;
+            this.ctx.strokeStyle = `rgba(120, 220, 160, ${(1 - distance / this.linkDistance) * 0.4})`;
             this.ctx.lineWidth = 1.2;
             this.ctx.beginPath(); this.ctx.moveTo(a.x, a.y); this.ctx.lineTo(b.x, b.y); this.ctx.stroke();
         }
@@ -40,7 +67,10 @@ class NodeNetwork {
             this.ctx.fillStyle = `rgba(180, 255, 210, ${0.8 + pulse * 0.5})`;
             this.ctx.beginPath(); this.ctx.arc(node.x, node.y, node.radius * (1.1 + pulse * 0.7), 0, Math.PI * 2); this.ctx.fill();
         }
-        requestAnimationFrame((nextTime) => this.animate(nextTime));
+
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // Animation is now managed by AnimationManager
+        }
     }
 }
 

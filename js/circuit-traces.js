@@ -5,10 +5,36 @@ class CircuitTraces {
         this.grid = 8;
         this.tiles = new Map();
         this.walkers = [];
+        this.isVisible = true;
+        this.animateBound = this.animate.bind(this);
         this.resize = this.resize.bind(this);
         new ResizeObserver(this.resize).observe(canvas.parentElement);
         this.resize();
-        requestAnimationFrame((time) => this.animate(time));
+
+        document.addEventListener("visibilitychange", () => {
+            this.isVisible = document.visibilityState === "visible";
+            if (this.isVisible) {
+                window.animationManager.register(this.animateBound);
+            } else {
+                window.animationManager.unregister(this.animateBound);
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            this.isVisible = entries[0].isIntersecting;
+            if (this.isVisible) {
+                window.animationManager.register(this.animateBound);
+            } else {
+                window.animationManager.unregister(this.animateBound);
+            }
+        }, { threshold: 0.1 });
+        observer.observe(this.canvas);
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.animate(0);
+        } else {
+            window.animationManager.register(this.animateBound);
+        }
     }
 
     resize() {
@@ -42,13 +68,17 @@ class CircuitTraces {
     }
 
     animate(time) {
+        if (!this.isVisible) return;
         const delta = Math.min(time - this.lastTime || 16, 100); this.lastTime = time; this.spawnTimer = (this.spawnTimer || 0) + delta;
         if (this.spawnTimer > 400 && this.walkers.length < 10) { this.spawnTimer = 0; this.spawn(); }
         this.walkers = this.walkers.filter((walker) => { walker.moveIn -= delta; if (walker.moveIn > 0) return true; walker.moveIn = 60 + Math.random() * 40; return !this.step(walker); });
         this.ctx.clearRect(0, 0, this.width, this.height);
-        for (const tile of this.tiles.values()) { const size = tile.pad ? 4 : 2.4, offset = (this.grid - size) / 2; this.ctx.fillStyle = tile.pad ? "rgba(140,255,190,0.9)" : "rgba(90,160,120,0.55)"; this.ctx.fillRect(tile.x * this.grid + offset, tile.y * this.grid + offset, size, size); }
-        for (const walker of this.walkers) { this.ctx.fillStyle = "rgba(150,255,195,0.95)"; this.ctx.fillRect(walker.x * this.grid + 1, walker.y * this.grid + 1, this.grid - 2, this.grid - 2); }
-        requestAnimationFrame((nextTime) => this.animate(nextTime));
+        for (const tile of this.tiles.values()) { const size = tile.pad ? 4 : 2.4, offset = (this.grid - size) / 2; this.ctx.fillStyle = tile.pad ? "rgba(140,255,190,0.6)" : "rgba(90,160,120,0.3)"; this.ctx.fillRect(tile.x * this.grid + offset, tile.y * this.grid + offset, size, size); }
+        for (const walker of this.walkers) { this.ctx.fillStyle = "rgba(150,255,195,0.7)"; this.ctx.fillRect(walker.x * this.grid + 1, walker.y * this.grid + 1, this.grid - 2, this.grid - 2); }
+
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // Animation is now managed by AnimationManager
+        }
     }
 }
 

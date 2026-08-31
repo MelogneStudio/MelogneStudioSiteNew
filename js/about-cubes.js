@@ -9,11 +9,37 @@ class AboutCubes {
         this.tiles = new Map();
         this.lastTime = 0;
         this.spawnTimer = 0;
+        this.isVisible = true;
+        this.animateBound = this.animate.bind(this);
 
         this.resize = this.resize.bind(this);
         new ResizeObserver(this.resize).observe(this.section);
         this.resize();
-        requestAnimationFrame((time) => this.animate(time));
+
+        document.addEventListener("visibilitychange", () => {
+            this.isVisible = document.visibilityState === "visible";
+            if (!this.isVisible) {
+                window.animationManager.unregister(this.animateBound);
+            } else {
+                window.animationManager.register(this.animateBound);
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            this.isVisible = entries[0].isIntersecting;
+            if (this.isVisible) {
+                window.animationManager.register(this.animateBound);
+            } else {
+                window.animationManager.unregister(this.animateBound);
+            }
+        }, { threshold: 0.1 });
+        observer.observe(this.canvas);
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.animate(0);
+        } else {
+            window.animationManager.register(this.animateBound);
+        }
     }
 
     resize() {
@@ -93,6 +119,7 @@ class AboutCubes {
     }
 
     animate(time) {
+        if (!this.isVisible) return;
         const delta = Math.min(time - this.lastTime || 16, 100);
         this.lastTime = time;
         this.spawnTimer += delta;
@@ -127,7 +154,10 @@ class AboutCubes {
             this.ctx.fillStyle = "rgba(142, 238, 166, 0.98)";
             this.ctx.fillRect(x * this.grid + 1, y * this.grid + 1, this.cubeSize - 2, this.cubeSize - 2);
         }
-        requestAnimationFrame((nextTime) => this.animate(nextTime));
+
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // Animation is now managed by AnimationManager
+        }
     }
 }
 
